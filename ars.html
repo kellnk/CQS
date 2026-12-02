@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" type="image/png" href="icon_ars.png">
 <link rel="apple-touch-icon" href="icon_ars.png">
-<title>ARS — Agenda de Revisão Espaçada V8.2</title>
+<title>ARS — Agenda de Revisão Espaçada V8.2.1</title>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Source+Serif+4:ital,wght@0,300;0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
@@ -446,7 +446,7 @@ body {
 
 <header class="app-header">
   <div class="header-left">
-    <div class="header-logo">ARS <span>Agenda de Revisão Espaçada V8.2</span></div>
+    <div class="header-logo">ARS <span>Agenda de Revisão Espaçada V8.2.1</span></div>
   </div>
   <nav class="header-nav">
     <button class="btn-nav-tab active" onclick="showScreen('agenda')">📅 Hoje</button>
@@ -1202,7 +1202,9 @@ function tableToHtml(tableNode) {
 }
 
 // Um único renderizador de parágrafo; `marks` é opcional (destaques de comentários)
-function paragraphToHtml(p, marks) {
+// isTitle = 1ª linha do bloco da aula (a linha da data). Só ela ganha o estilo de título;
+// uma data qualquer no meio do conteúdo (ex.: "transição até 30/12/2023") NÃO é título.
+function paragraphToHtml(p, marks, isTitle) {
   if (!p.plainText.trim() && !p.spans.some(s => s.isImage || s.isEquation)) return '<div class="vc-spacer"></div>';
 
   // Parágrafo que contém só equação(ões) → equação em bloco (centralizada)
@@ -1219,7 +1221,7 @@ function paragraphToHtml(p, marks) {
     const levelMap = {HEADING_1:'vc-h1',HEADING_2:'vc-h2',HEADING_3:'vc-h3',HEADING_4:'vc-h4',HEADING_5:'vc-h5',HEADING_6:'vc-h6'};
     return `<div class="vc-heading ${levelMap[p.namedStyle] || 'vc-h3'}"${styleAttr}>${inner}</div>`;
   }
-  if (/\d{2}\/\d{2}\/\d{4}/.test(p.plainText)) return `<div class="vc-date-line">${inner}</div>`;
+  if (isTitle && /\d{2}\/\d{2}\/\d{4}/.test(p.plainText) && ITEM_TITLE_RE.test(p.plainText)) return `<div class="vc-date-line">${inner}</div>`;
   if (p.hasBullet) {
     const totalPx = 18 + p.nestLevel * 18 + indentPx;
     return `<div class="vc-bullet" style="padding-left:${totalPx}px;${alignStyle}${marginStyle}">${inner}</div>`;
@@ -1227,9 +1229,9 @@ function paragraphToHtml(p, marks) {
   return `<div class="vc-line"${styleAttr}>${inner}</div>`;
 }
 
-function nodeToHtml(node, marks) {
+function nodeToHtml(node, marks, isTitle) {
   if (node.type === 'table') return tableToHtml(node);   // comentários em tabelas: não destacados
-  return paragraphToHtml(node, marks);
+  return paragraphToHtml(node, marks, isTitle);
 }
 
 /**
@@ -2199,7 +2201,7 @@ async function openViewer(ev) {
     }
     window.__viewerComments = commentById;
 
-    const html = block.map((n, i) => nodeToHtml(n, commentsByNode.get(i) || [])).join('');
+    const html = block.map((n, i) => nodeToHtml(n, commentsByNode.get(i) || [], i === 0)).join('');
 
     let diag = '';
     const st = cached.commentsSyncStatus;
